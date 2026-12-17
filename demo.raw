@@ -1,0 +1,7 @@
+Script started on 2026-12-09 06:15:38-05:00 [TERM="xterm-256color" TTY="/dev/pts/2" COLUMNS="231" LINES="59"]
+[?2004h]0;bill@bill-MintBookPro: ~/ai-mongo-hf[01;32mbill@bill-MintBookPro[00m:[01;34m~/ai-mongo-hf[00m$ sudo -i -u postgres psql -d sakila -c "SELECT count(*) AS total_films FROM film;"[4P< ~/sakila/postgres-sakila-insert-data.sql[5Pschema.sql[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cls -lh ~/sakila[K'[K    print("Downloaded:", f)
+[?2004lbash: syntax error near unexpected token `"Downloaded:",'
+[?2004h]0;bill@bill-MintBookPro: ~/ai-mongo-hf[01;32mbill@bill-MintBookPro[00m:[01;34m~/ai-mongo-hf[00m$ exit
+[?2004lexit
+
+Script done on 2026-12-09 06:15:59-05:00 [COMMAND_EXIT_CODE="2"]

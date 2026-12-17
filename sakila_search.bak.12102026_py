@@ -1,0 +1,84 @@
+import ollama
+import psycopg
+import os
+from pgvector.psycopg import register_vector
+from sentence_transformers import SentenceTransformer
+from dotenv import load_dotenv
+
+# 1. Load your local Hugging Face embedding model (384 dimensions)
+print("Loading local embedding model...")
+#embed_model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+embed_model = SentenceTransformer("BAAI/bge-small-en-v1.5", local_files_only=True)
+
+
+# 2. Connect to local PostgreSQL (update user/password if you created 'bill')
+#DB_CONN = "postgresql://postgres:your_password@localhost:5432/sakila"
+
+load_dotenv()
+DB_CONN = os.environ["DB_CONN"]
+
+with psycopg.connect(DB_CONN) as conn:
+    register_vector(conn)
+    
+    with conn.cursor() as cur:
+        # 3. Fetch films that do not have an embedding yet
+        cur.execute("SELECT film_id, title, description FROM film WHERE embedding IS NULL;")
+        rows = cur.fetchall()
+        
+        if rows:
+            print(f"Generating offline embeddings for {len(rows)} Sakila films...")
+            for film_id, title, description in rows:
+                text_to_embed = f"{title}: {description}"
+                vector = embed_model.encode(text_to_embed)
+                cur.execute(
+                    "UPDATE film SET embedding = %s WHERE film_id = %s;",
+                    (vector, film_id)
+                )
+            conn.commit()
+            print("All embeddings saved to PostgreSQL!")
+        else:
+            print("All films already have embeddings.")
+
+        # 4. Run a semantic similarity search using cosine distance (<=>)
+        while True:
+            query = input("\nEnter a movie search query (or 'quit' to exit): ").strip()
+            if query.lower() in ("quit", "exit", "q"):
+                break
+            if not query:
+                continue
+
+            print(f"\nSearching Sakila for: '{query}'")
+            query_vector = embed_model.encode(query)
+
+            cur.execute(
+                """
+                SELECT title, description, 1 - (embedding <=> %s) AS similarity
+                FROM film
+                ORDER BY embedding <=> %s
+                LIMIT 3;
+                """,
+                (query_vector, query_vector)
+            )
+
+            results = cur.fetchall()
+            print("\nTop Matching Films:")
+            context_lines = []
+            for title, desc, score in results:
+                print(f"- [{score:.4f}] {title}: {desc}")
+                context_lines.append(f"{title}: {desc}")
+
+            prompt = (
+                f"Based only on these movies:\n" + "\n".join(context_lines) +
+                f"\n\nRecommend the best match for someone looking for: '{query}'."
+            )
+
+            print("\n--- Prompt Sent to Ollama (From PostgreSQL) ---")
+            print(prompt)
+            print("---------------------------------------------")
+
+            response = ollama.chat(
+                model="gemma3:4b",
+                messages=[{"role": "user", "content": prompt}]
+            )
+            print("\nAI Recommendation:")
+            print(response["message"]["content"])
