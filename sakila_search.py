@@ -15,12 +15,12 @@ DB_CONN = os.environ["DB_CONN"]
 
 with psycopg.connect(DB_CONN) as conn:
     register_vector(conn)
-    
+
     with conn.cursor() as cur:
         # 3. Fetch films that do not have an embedding yet
         cur.execute("SELECT film_id, title, description FROM film WHERE embedding IS NULL;")
         rows = cur.fetchall()
-        
+
         if rows:
             print(f"Generating offline embeddings for {len(rows)} Sakila films...")
             for film_id, title, description in rows:
@@ -71,17 +71,21 @@ with psycopg.connect(DB_CONN) as conn:
             )
 
             print("\nAI Recommendation:")
+
             stream = ollama.chat(
-                model="gemma3:4b",
-                messages=[{"role": "user", "content": prompt}],
+                model="olmo2:13b",
+                messages=[
+                    {"role": "system", "content": "Answer strictly using the provided database context."},
+                    {"role": "user", "content": prompt},
+                ],
                 stream=True,
                 options={
                     "num_predict": 100,   # Caps output length so generation stops promptly
                     "num_ctx": 1024,      # Reduces KV-cache RAM & speeds up CPU prompt eval
-                    "temperature": 0.2    # Keeps Gemma factual to the 3 descriptions
+                    "temperature": 0.2    # Keeps OLMo factual to the 3 descriptions
                 }
             )
+
             for chunk in stream:
                 print(chunk["message"]["content"], end="", flush=True)
             print()  # Clean newline before the next input() prompt
-
